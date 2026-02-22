@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>HexaAI — GOD TIER MAX++</title>
+
+<!-- Tailwind CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Marked CDN -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+:root{
+  --bg:#f8fafc;
+  --text:#0f172a;
+  --glass:rgba(255,255,255,.65);
+  --border:rgba(0,0,0,.08);
+  --brand:#6366f1;
+}
+.dark{
+  --bg:#020617;
+  --text:#e2e8f0;
+  --glass:rgba(15,23,42,.55);
+  --border:rgba(255,255,255,.08);
+}
+html,body{
+  margin:0;padding:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu;
+  height:100%;
+}
+.min-safe{min-height:100dvh;}
+.mesh{
+  position:fixed;inset:0;z-index:-2;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(99,102,241,.18), transparent 45%),
+    radial-gradient(circle at 85% 30%, rgba(168,85,247,.16), transparent 45%),
+    radial-gradient(circle at 50% 80%, rgba(59,130,246,.14), transparent 45%);
+  filter:blur(40px);
+  animation:meshMove 22s ease-in-out infinite alternate;
+}
+@keyframes meshMove{from{transform:translateY(-20px)}to{transform:translateY(25px)}}
+.glass{backdrop-filter:blur(18px);background:var(--glass);border:1px solid var(--border);}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:10px}
+#loading{
+  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;background:var(--bg);z-index:9999;
+}
+.spinner{
+  width:48px;height:48px;border-radius:50%;
+  border:4px solid rgba(99,102,241,.25);
+  border-top-color:#6366f1;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.msg-user{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;}
+.prose pre{
+  background:#020617;color:#e2e8f0;
+  padding:1rem;border-radius:.7rem;overflow:auto;
+}
+.sidebar-mobile{transform:translateX(-100%);}
+.sidebar-open{transform:translateX(0);}
+.input-safe{padding-bottom:env(safe-area-inset-bottom);}
+.typing span{animation:blink 1.4s infinite both;}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+</style>
+</head>
+
+<body>
+<div class="mesh"></div>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="mt-4 font-bold text-xl">HexaAI</div>
+</div>
+
+<div id="app" class="hidden min-safe flex">
+
+<div id="overlay" class="fixed inset-0 bg-black/40 hidden z-40"></div>
+
+<!-- SIDEBAR -->
+<aside id="sidebar"
+class="fixed md:static z-50 w-72 glass flex flex-col border-r h-full
+transition-transform duration-300 sidebar-mobile md:translate-x-0">
+
+<div class="p-4 font-bold text-xl flex justify-between">
+<span>⚡ HexaAI</span>
+<button class="md:hidden" id="closeSidebar">✕</button>
+</div>
+
+<button id="newChatBtn"
+class="mx-4 mb-3 py-2 rounded-xl bg-indigo-500 text-white">
++ New Chat
+</button>
+
+<div id="chatHistory" class="flex-1 overflow-y-auto px-2"></div>
+
+<div class="p-4 space-y-2">
+<button id="themeToggle" class="w-full py-2 rounded-lg glass">🌙 Theme</button>
+<button id="settingsBtn" class="w-full py-2 rounded-lg glass">⚙ Settings</button>
+</div>
+</aside>
+
+<!-- MAIN -->
+<main class="flex-1 flex flex-col relative">
+
+<header class="p-4 glass border-b flex items-center gap-3">
+<button class="md:hidden text-xl" id="openSidebar">☰</button>
+<span id="chatTitle" class="font-semibold">New Chat</span>
+</header>
+
+<div id="chatContainer" class="flex-1 overflow-y-auto p-5 space-y-6 pb-40"></div>
+
+<div class="absolute bottom-0 left-0 right-0 p-4 input-safe">
+<div class="max-w-4xl mx-auto glass rounded-2xl p-3 flex gap-2 shadow-2xl">
+<textarea id="messageInput" rows="1"
+class="flex-1 bg-transparent resize-none outline-none"
+placeholder="Message HexaAI..."></textarea>
+<button id="sendBtn" class="px-4 py-2 rounded-xl bg-indigo-500 text-white">Send</button>
+</div>
+</div>
+
+</main>
+</div>
+
+<!-- SETTINGS -->
+<div id="settingsModal"
+class="fixed inset-0 hidden items-center justify-center bg-black/50 z-50">
+<div class="glass p-6 rounded-2xl w-full max-w-md">
+<h2 class="font-bold text-lg mb-4">Settings</h2>
+
+<input id="apiKeyInput" type="password"
+placeholder="OpenRouter API Key"
+class="w-full mb-3 p-2 rounded-lg border">
+
+<input id="modelInput"
+placeholder="Model"
+class="w-full mb-3 p-2 rounded-lg border">
+
+<textarea id="systemPromptInput" rows="3"
+class="w-full p-2 rounded-lg border"
+placeholder="System prompt"></textarea>
+
+<button id="saveSettingsBtn"
+class="mt-4 w-full py-2 bg-indigo-500 text-white rounded-lg">
+Save
+</button>
+</div>
+</div>
+
+<script>
+/* ================= STATE ================= */
+const state={
+ chats:JSON.parse(localStorage.getItem("hexa_chats")||"[]"),
+ currentId:null,
+ settings:{
+  apiKey:localStorage.getItem("hexa_api")||"",
+  model:localStorage.getItem("hexa_model")||"deepseek/deepseek-r1:free",
+  system:localStorage.getItem("hexa_prompt")||"You are HexaAI, a helpful assistant.",
+  theme:localStorage.getItem("hexa_theme")||"dark"
+ },
+ streaming:false,
+ controller:null
+};
+
+/* ================= ELEMENTS ================= */
+const loading=document.getElementById("loading");
+const app=document.getElementById("app");
+const sidebar=document.getElementById("sidebar");
+const overlay=document.getElementById("overlay");
+const chatContainer=document.getElementById("chatContainer");
+const chatHistory=document.getElementById("chatHistory");
+const chatTitle=document.getElementById("chatTitle");
+const messageInput=document.getElementById("messageInput");
+
+/* ================= INIT ================= */
+document.addEventListener("DOMContentLoaded",()=>{
+ applyTheme(state.settings.theme);
+
+ document.getElementById("apiKeyInput").value=state.settings.apiKey;
+ document.getElementById("modelInput").value=state.settings.model;
+ document.getElementById("systemPromptInput").value=state.settings.system;
+
+ if(!state.chats.length) createChat();
+ loadChat(state.chats[0].id);
+ renderSidebar();
+
+ loading.style.display="none";
+ app.classList.remove("hidden");
+});
+
+/* ================= SIDEBAR ================= */
+function openSidebar(){sidebar.classList.add("sidebar-open");overlay.classList.remove("hidden");}
+function closeSidebar(){sidebar.classList.remove("sidebar-open");overlay.classList.add("hidden");}
+document.getElementById("openSidebar").onclick=openSidebar;
+document.getElementById("closeSidebar").onclick=closeSidebar;
+overlay.onclick=closeSidebar;
+
+/* ================= CHAT ================= */
+function createChat(){
+ const chat={id:Date.now().toString(),title:"New Chat",messages:[]};
+ state.chats.unshift(chat);
+ saveChats();
+}
+function loadChat(id){
+ state.currentId=id;
+ const chat=state.chats.find(c=>c.id===id);
+ chatTitle.textContent=chat.title;
+ chatContainer.innerHTML="";
+ chat.messages.forEach(m=>appendMessage(m.role,m.content));
+}
+function renderSidebar(){
+ chatHistory.innerHTML="";
+ state.chats.forEach(c=>{
+  const d=document.createElement("div");
+  d.className="p-2 rounded-lg cursor-pointer hover:bg-slate-200/40";
+  d.textContent=c.title;
+  d.onclick=()=>{loadChat(c.id);closeSidebar();};
+  chatHistory.appendChild(d);
+ });
+}
+document.getElementById("newChatBtn").onclick=()=>{
+ createChat();renderSidebar();loadChat(state.chats[0].id);
+};
+
+/* ================= SEND ================= */
+document.getElementById("sendBtn").onclick=sendMessage;
+messageInput.addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}
+});
+
+async function sendMessage(){
+ const text=messageInput.value.trim();
+ if(!text||state.streaming) return;
+ if(!state.settings.apiKey){alert("Add OpenRouter API key.");return;}
+
+ const chat=state.chats.find(c=>c.id===state.currentId);
+ chat.messages.push({role:"user",content:text});
+ appendMessage("user",text);
+ messageInput.value="";
+
+ const aiId=appendTyping();
+ state.streaming=true;
+ state.controller=new AbortController();
+
+ try{
+  const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+state.settings.apiKey
+   },
+   body:JSON.stringify({
+    model:state.settings.model,
+    messages:[{role:"system",content:state.settings.system},...chat.messages],
+    stream:true
+   }),
+   signal:state.controller.signal
+  });
+
+  const reader=res.body.getReader();
+  const decoder=new TextDecoder();
+  let full="";
+
+  while(true){
+   const {done,value}=await reader.read();
+   if(done) break;
+   const chunk=decoder.decode(value);
+   chunk.split("\n").forEach(line=>{
+    if(line.startsWith("data: ")&&!line.includes("[DONE]")){
+     try{
+      const json=JSON.parse(line.slice(6));
+      const delta=json.choices?.[0]?.delta?.content||"";
+      if(delta){
+       full+=delta;
+       document.getElementById(aiId).innerHTML=marked.parse(full);
+       chatContainer.scrollTop=chatContainer.scrollHeight;
+      }
+     }catch{}
+    }
+   });
+  }
+
+  chat.messages.push({role:"assistant",content:full});
+  saveChats();
+ }catch(e){
+  document.getElementById(aiId).textContent="⚠ Error generating response.";
+ }
+ state.streaming=false;
+}
+
+/* ================= UI ================= */
+function appendMessage(role,text){
+ const id="m"+Math.random().toString(36).slice(2);
+ const wrap=document.createElement("div");
+ wrap.className="max-w-4xl mx-auto";
+ wrap.innerHTML=`<div id="${id}" class="p-4 rounded-2xl ${role==="user"?"msg-user":"prose"}">
+ ${role==="user"?text:marked.parse(text||"")}
+ </div>`;
+ chatContainer.appendChild(wrap);
+ chatContainer.scrollTop=chatContainer.scrollHeight;
+ return id;
+}
+function appendTyping(){
+ return appendMessage("assistant","<div class='typing'><span>.</span><span>.</span><span>.</span></div>");
+}
+
+/* ================= SETTINGS ================= */
+document.getElementById("settingsBtn").onclick=()=>settingsModal.classList.remove("hidden");
+document.getElementById("saveSettingsBtn").onclick=()=>{
+ state.settings.apiKey=document.getElementById("apiKeyInput").value.trim();
+ state.settings.model=document.getElementById("modelInput").value.trim();
+ state.settings.system=document.getElementById("systemPromptInput").value.trim();
+ localStorage.setItem("hexa_api",state.settings.apiKey);
+ localStorage.setItem("hexa_model",state.settings.model);
+ localStorage.setItem("hexa_prompt",state.settings.system);
+ settingsModal.classList.add("hidden");
+};
+
+/* ================= THEME ================= */
+document.getElementById("themeToggle").onclick=()=>{
+ state.settings.theme=state.settings.theme==="dark"?"light":"dark";
+ localStorage.setItem("hexa_theme",state.settings.theme);
+ applyTheme(state.settings.theme);
+};
+function applyTheme(t){document.documentElement.classList.toggle("dark",t==="dark");}
+
+/* ================= STORAGE ================= */
+function saveChats(){localStorage.setItem("hexa_chats",JSON.stringify(state.chats));}
+</script>
+</body>
+</html>
